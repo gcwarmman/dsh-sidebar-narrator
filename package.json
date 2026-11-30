@@ -1,7 +1,7 @@
 {
   "name": "dsh-sidekick-lens",
-  "version": "0.3.0",
-  "description": "A right-sidebar narrator for DeepSeek Harness: three plain-language lines on what the agent finished, is doing, and will do next — plus a read-only explain channel, a non-interrupting steer, and a stop that says what it kept.",
+  "version": "0.3.1",
+  "description": "A right-sidebar record for DeepSeek Harness: a model periodically writes down the small things this conversation has actually finished, and the list only grows. Ask read-only, nudge without interrupting, or stop — watching costs no tokens.",
   "type": "module",
   "license": "MIT",
   "author": "gcwarmman",
@@ -40,6 +40,7 @@
     "lib/client.js",
     "lib/narrative.js",
     "lib/steward.js",
+    "lib/settings.js",
     "locale/zh.json",
     "locale/en.json",
     "icon.svg",

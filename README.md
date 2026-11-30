@@ -434,50 +434,57 @@ $env:DSH_SESSION_ID = 'session-xxx'
 
 ## 配置项
 
-在 `cordis.patch.yml` 里 `config:` 下写，全部有默认值：
+### 在界面里改（推荐）
 
-| 键 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `summaryProvider` | string | `''` | **写总结用的 provider**。空=跟随当前默认模型。 |
-| `summaryModel` | string | `''` | **写总结用的 model**。与上面一起填。 |
-| `summaryEverySteps` | number | `4` | 每做完几步请模型写一次总结。调大更省 token。 |
-| `summaryMinGapMs` | number | `45000` | 两次总结之间至少隔多少毫秒，防止短时间连续触发。 |
-| `showLight` | boolean | `true` | 状态灯开关。 |
-| `explainProvider` | string | `''` | 「问解释助手」用的 provider。空=用主 agent 的默认模型。 |
-| `explainModel` | string | `''` | 同上，model。 |
-| `steerTemplate` | string | `'【侧边栏提醒】{text}'` | 提醒注入前的包装模板，`{text}` 会被替换。 |
-| `emptyState` | string | `''` | 空闲文案模板，支持 `{duration}` 和 `{files}`。空=用内置句式。 |
+**设置 → 侧写**，四行输入框 + 一个保存按钮：
+
+```
+设置 → 侧写
+  说明：写总结用的模型与节奏。保存后立即生效，无需重载插件。
+  模型提供方        [            ]  留空跟随当前默认模型
+  模型名            [            ]  与提供方一起填
+  总结节奏（步）     [ 4          ]  越大越省 token（1–100）
+  最小间隔（毫秒）   [ 45000      ]  5000–3600000
+  [保存]
+```
+
+保存会写进 profile 的 `cordis.patch.yml`（和原生配置编辑器同一个存储），
+字段是 `volatile` 的，所以**改完立刻生效，不用重载插件**。
+
+### 不需要填 API key 和 base URL
+
+插件**不碰任何凭证**。它写总结时调用宿主的 `llm` 服务——和你主对话是同一条模型通道：
+
+| 你填什么 | 用哪里的凭证 |
+| --- | --- |
+| **留空**（默认） | 会话当前模型，凭证就是你登录的 DSH 账号，**零配置** |
+| `deepseek` + `deepseek-chat` | DSH「设置 → 模型」里 DeepSeek 已有的凭证 |
+| 一个新 provider（本地 Ollama、第三方中转等） | **先**在 DSH「设置 → 模型」把那个 provider 配好，这里才能点名它 |
+
+插件只管「用哪个」，不管「凭证是什么」。
+
+### 也可以直接改 yml
+
+```yaml
+- id: sidekick-lens
+  name: dsh-sidekick-lens
+  config:
+    summaryProvider: deepseek      # 留空 = 跟随会话默认模型
+    summaryModel: deepseek-chat
+    summaryEverySteps: 6           # 调大更省 token
+    summaryMinGapMs: 90000
+```
+
+另有三个**不进表单**的进阶项，只走 yml：`steerTemplate`（提醒包装模板）、
+`explainProvider` / `explainModel`（只读提问用的模型，留空跟随默认）。
 
 ### 换成更便宜（或更强）的模型
 
-**为什么不能自动挑最便宜的**：宿主只暴露「当前默认模型的 provider/model」（`agentDefaultModel.currentSelection()`），**没有任何价格字段**。没有可排序的依据，代码就没法诚实地挑「最便宜」。
+**为什么不能自动挑最便宜的**：宿主只暴露「当前默认模型的 provider/model」
+（`agentDefaultModel.currentSelection()`），**没有任何价格字段**。没有可排序的依据，
+代码就没法诚实地挑「最便宜」。所以改成显式配置——在设置里填两个名字，或用上面的 yml。
 
-所以改成显式配置。默认留空 = 跟随会话默认模型，开箱即用；想省钱就点名一个：
-
-```yaml
-- insert:
-    - id: sidekick-lens
-      name: 'dsh-sidekick-lens'
-      config:
-        summaryProvider: deepseek      # 换成你的 provider
-        summaryModel: deepseek-chat    # 换成最便宜的那个
-        summaryEverySteps: 6           # 顺便少问几次
-        summaryMinGapMs: 90000
-```
-
-改完重载插件即生效（`plugin_manager set_plugin enabled=false` 再 `true`）。**换成任何其他模型也是同一处改**——只动这两个键，代码不用碰。
-
-一次总结的输出上限是 256 token、输入大约 1k token；实时监测本身零模型调用。
-
-```yaml
-- insert:
-    - id: sidekick-lens
-      name: 'dsh-sidekick-lens'
-      config:
-        showLight: true
-        expandDetails: false
-        steerTemplate: '【侧边栏提醒】{text}'
-```
+一次总结的输出上限是 256 token、输入大约 1k token；**实时监测本身零模型调用**。
 
 配置校验**永不抛异常**：非法值一律回落默认，坏了不会拖垮启动。
 
@@ -488,12 +495,15 @@ $env:DSH_SESSION_ID = 'session-xxx'
 ```
 dsh-sidekick-lens/
 ├── lib/
-│   ├── narrative.js   # 纯语言层：事件 → 三行话 + 战况 + 部队编制 + 清单对位。无 I/O，可单测
+│   ├── narrative.js   # 纯语言层：事件 → 视图。无 I/O，可单测
+│   ├── steward.js     # AI 小管家：提示词、解析、只增不改、节奏与花费。无 I/O，可单测
+│   ├── settings.js    # 设置页的校验与读写（走宿主 settings 服务）
 │   ├── index.js       # 宿主半：事件订阅（含子会话）+ SSE/HTTP 路由 + 三条通道
-│   └── client.js      # 客户端半：原生侧栏 tab 注册 + React 面板 + 全部样式
+│   └── client.js      # 客户端半：侧栏 tab + 设置页 section + React 面板 + 全部样式
 ├── locale/{zh,en}.json
 ├── test/
 │   ├── narrative.test.mjs   # 127 项语言与行文案测试
+│   ├── steward.test.mjs     # 23 项 AI 小管家
 │   ├── anchor.test.mjs      # 6 项三行的头尾（哪件事 / 到哪了 / 还差什么）
 │   ├── timeline.test.mjs    # 19 项战况与清单对位
 │   ├── chronicle.test.mjs   # 15 项总览（一件事一章）
