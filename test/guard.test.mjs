@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { isCrossSite, requestsBefore, seedWindow, shouldPush } from '../lib/index.js'
+import { isCrossSite, refusedByFence, requestsBefore, seedWindow, shouldPush } from '../lib/index.js'
 
 test('push: an unchanged frame is not re-sent', () => {
   // 这个判断曾经是坏的：computeView 顺手改写了 signature，比较两边拿的都是新值，
@@ -39,6 +39,92 @@ test('guard: another site in the same browser is refused', () => {
 
 test('guard: an unparsable origin is treated as foreign', () => {
   assert.equal(isCrossSite({ host: '127.0.0.1:3080', origin: 'null' }), true)
+})
+
+// ---------------------------------------------------------------------------
+// The composition's own fence
+// ---------------------------------------------------------------------------
+//
+// `isCrossSite` reads only the headers this module was handed: it cannot see a
+// login token, and it cannot stop DNS rebinding — a hostile page that resolves
+// its own name to 127.0.0.1 arrives with a same-origin Host and passes. The
+// `connection` service owns both checks, so every route asks it first.
+
+/** A response recorder standing in for the Host's ServerResponse. */
+function recorder() {
+  const seen = { status: null, body: '', ended: false }
+  return {
+    seen,
+    res: {
+      writeHead(status) {
+        seen.status = status
+      },
+      end(body) {
+        seen.body = String(body ?? '')
+        seen.ended = true
+      },
+    },
+  }
+}
+
+/** A ctx whose `connection` service answers with the given rejection. */
+function ctxWith(rejection) {
+  return {
+    get(name) {
+      if (name !== 'connection') return undefined
+      return { requestRejection: () => rejection }
+    },
+  }
+}
+
+test('fence: the connection service is asked before any handler work', () => {
+  // 401/403 from the Host means the request never reaches this plugin's logic.
+  for (const code of [401, 403]) {
+    const { seen, res } = recorder()
+    const blocked = refusedByFence(ctxWith(code), { headers: {} }, res)
+    assert.equal(blocked, true)
+    assert.equal(seen.status, code)
+    assert.equal(seen.ended, true)
+  }
+})
+
+test('fence: a request the connection service admits goes through', () => {
+  const { seen, res } = recorder()
+  const blocked = refusedByFence(ctxWith(undefined), { headers: {} }, res)
+  assert.equal(blocked, false)
+  // 没有写任何东西 —— 交给真正的 handler。
+  assert.equal(seen.ended, false)
+})
+
+test('fence: DNS rebinding is the connection service job, not the header guard', () => {
+  // 重绑定请求带着同源 Host，isCrossSite 看不见它 —— 这正是必须问 connection 的原因。
+  const rebound = { headers: { host: '127.0.0.1:3080', origin: 'http://127.0.0.1:3080' } }
+  assert.equal(isCrossSite(rebound.headers), false)
+  const { seen, res } = recorder()
+  // Host 认出它是外来 Origin 时，仍然拒绝。
+  assert.equal(refusedByFence(ctxWith(403), rebound, res), true)
+  assert.equal(seen.status, 403)
+})
+
+test('fence: an older Host without the service falls back to the header guard', () => {
+  // 缺服务时路由要照常工作，不能整片消失。
+  const noService = { get: () => undefined }
+  const sameSite = recorder()
+  assert.equal(refusedByFence(noService, { headers: { host: 'h', origin: 'http://h' } }, sameSite.res), false)
+  const crossSite = recorder()
+  assert.equal(refusedByFence(noService, { headers: { host: 'h', origin: 'https://evil.example' } }, crossSite.res), true)
+  assert.equal(crossSite.seen.ended, true)
+})
+
+test('fence: a throwing service does not take the route down', () => {
+  const broken = {
+    get() {
+      throw new Error('service exploded')
+    },
+  }
+  const { res } = recorder()
+  // 抛异常时退回头部判断：同源照过。
+  assert.equal(refusedByFence(broken, { headers: { host: 'h', origin: 'http://h' } }, res), false)
 })
 
 /** The user actually asking for something. */

@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "侧写",
-    "description": "右侧栏里的三行话：它干完什么、在干什么、下一步干什么。还能只读地问、不打断地提醒、以及先把这一轮停一下。"
+    "description": "右侧栏里一条只增不改的记录：模型隔几步写下一笔已经真正做完的小事，一条接一条。还能只读地问、不打断地提醒、以及先把这一轮停一下。"
   },
   "type.label": "侧写",
   "guide.title": "侧写",
-  "guide.description": "它现在在干嘛，一句话一行",
+  "guide.description": "它做完的事，一条接一条",
   "light.blue": "在读或搜",
   "light.yellow": "在写或改",
   "light.cyan": "在跑或测",

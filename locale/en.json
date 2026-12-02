@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "Sidekick",
-    "description": "Three plain lines in the right sidebar: what it finished, what it is doing, what comes next. Ask read-only, nudge without interrupting, or stop this turn."
+    "description": "An append-only record in the right sidebar: every few steps the model writes down one small thing this conversation actually finished, each line picking up from the one before. Ask read-only, nudge without interrupting, or stop this turn."
   },
   "type.label": "Sidekick",
   "guide.title": "Sidekick",
-  "guide.description": "What it is doing right now, one line at a time",
+  "guide.description": "What it has finished, one line after another",
   "light.blue": "reading",
   "light.yellow": "writing",
   "light.cyan": "running",

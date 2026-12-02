@@ -1,7 +1,7 @@
 {
   "name": "dsh-sidekick-lens",
-  "version": "0.3.1",
-  "description": "A right-sidebar record for DeepSeek Harness: a model periodically writes down the small things this conversation has actually finished, and the list only grows. Ask read-only, nudge without interrupting, or stop — watching costs no tokens.",
+  "version": "0.4.0",
+  "description": "A right-sidebar record for DeepSeek Harness: a model periodically writes down the small things this conversation has actually finished, each line picking up from the one before, and the list only grows. Ask read-only, nudge without interrupting, or stop — watching costs no tokens.",
   "type": "module",
   "license": "MIT",
   "author": "gcwarmman",
@@ -62,7 +62,8 @@
       "inject": [
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-sidebar-right"
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-conversation"
       ]
     },
     "compatibility": {
@@ -75,7 +76,8 @@
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-layout": ">=0.2.0-rc.2 || >=0.2.1-rc.2",
     "@deepseek-ai/dsh-client-locale": ">=0.2.0-rc.2 || >=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-sidebar-right": ">=0.2.0-rc.2 || >=0.2.1-rc.2"
+    "@deepseek-ai/dsh-client-ui-sidebar-right": ">=0.2.0-rc.2 || >=0.2.1-rc.2",
+    "@deepseek-ai/dsh-client-ui-conversation": ">=0.2.0-rc.2 || >=0.2.1-rc.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-client-ui-layout": {
@@ -86,9 +88,12 @@
     },
     "@deepseek-ai/dsh-client-ui-sidebar-right": {
       "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-conversation": {
+      "optional": true
     }
   },
   "scripts": {
-    "test": "node test/narrative.test.mjs && node test/anchor.test.mjs && node test/timeline.test.mjs && node test/tree.test.mjs && node test/receipt.test.mjs && node test/digest.test.mjs && node test/chronicle.test.mjs && node test/steward.test.mjs && node test/guard.test.mjs"
+    "test": "node test/narrative.test.mjs && node test/steward.test.mjs && node test/toggle.test.mjs && node test/anchor.test.mjs && node test/timeline.test.mjs && node test/tree.test.mjs && node test/receipt.test.mjs && node test/digest.test.mjs && node test/chronicle.test.mjs && node test/guard.test.mjs"
   }
 }

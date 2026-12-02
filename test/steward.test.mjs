@@ -36,7 +36,35 @@ test('prompt: one line per fact, no markdown ceiling', () => {
   // 面板是纯文本列表，模型不能回 Markdown。
   assert.match(prompt, /不要输出编号、不要 Markdown/)
   // 长度约束在提示词里也要有，否则模型会写长句。
-  assert.match(prompt, /不超过 24 个字/)
+  assert.match(prompt, /不超过 28 个字/)
+})
+
+test('prompt: entries are sewn onto the one before them', () => {
+  // 记录读起来断断续续，根因是每条都写成独立公告。提示词必须要求「接」，
+  // 而且必须说明什么时候**不该**接 —— 否则模型会给每一条都硬加「接着」。
+  const prompt = stewardPrompt()
+  assert.match(prompt, /一条往下接的线/)
+  assert.match(prompt, /接着/)
+  assert.match(prompt, /不要硬接/)
+  // 一轮只留一条承接词，多了就是噪声。
+  assert.match(prompt, /最多只有一条/)
+  // 每条要有宾语，不能只说「改好了」。
+  assert.match(prompt, /对什么东西做了什么/)
+})
+
+test('prompt: the steward reads its own lines back as a stranger would', () => {
+  // 只说「要写清楚」是没用的：模型会给自己盖章。必须要求它在交卷前换一个身份
+  // 再读一遍自己写的东西。
+  const prompt = stewardPrompt()
+  assert.match(prompt, /当一次读者/)
+  assert.match(prompt, /没看过这段对话/)
+  assert.match(prompt, /改完再交/)
+  // 三种读不懂的样子都要点名，否则模型只会检查它自己爱犯的那一种。
+  assert.match(prompt, /只有「改好了」「跑通了」/)
+  assert.match(prompt, /读者得回头看上一笔/)
+  assert.match(prompt, /又没交代换成了哪件事/)
+  // 行话是第四种：句子结构没问题，词看不懂。
+  assert.match(prompt, /有行话/)
 })
 
 // ---------------------------------------------------------------------------
@@ -91,6 +119,41 @@ test('parse: an empty answer is an empty list, not a blank entry', () => {
   assert.deepEqual(parseSteward('   \n\n  '), [])
 })
 
+test('parse: only one entry per round may open with a connective', () => {
+  // 模型一旦学会「接」，就会给每条都加上「接着」——十条「接着」比十条孤句更像噪声。
+  const lines = parseSteward([
+    '顺着它改好了登录页的校验逻辑',
+    '接着补了失败提示',
+    '随后跑了测试',
+  ].join('\n'))
+  assert.deepEqual(lines, ['顺着它改好了登录页的校验逻辑', '补了失败提示', '跑了测试'])
+})
+
+test('parse: the very first entry has nothing to hold on to', () => {
+  // 记录为空时没有「上一笔」，承接词必须抹掉，否则第一条就在接一个不存在的东西。
+  const lines = parseSteward('接着改好了登录页的校验逻辑', { first: true })
+  assert.deepEqual(lines, ['改好了登录页的校验逻辑'])
+})
+
+test('parse: stripping a connective never leaves a pronoun hanging', () => {
+  const lines = parseSteward('顺着它改好了旁白逻辑\n之后就补了边界情况', { first: true })
+  assert.deepEqual(lines, ['改好了旁白逻辑', '补了边界情况'])
+})
+
+test('parse: an entry only a verb cannot pass the reader test', () => {
+  // 模型可以自称「我读过了」，但「改好了」对任何读者都不成立。
+  assert.deepEqual(parseSteward('改好了\n跑通了\n整理好了'), [])
+  // 带上对象就成立。
+  assert.deepEqual(parseSteward('改好了登录页'), ['改好了登录页'])
+})
+
+test('parse: a leading pronoun is dropped so the line stands on its own', () => {
+  // 读者看这一条时不该需要回头看上一笔才知道「它」是谁。
+  assert.deepEqual(parseSteward('它改好了登录页的校验逻辑'), ['改好了登录页的校验逻辑'])
+  // 掐掉指代之后只剩动作的，仍然要拒收。
+  assert.deepEqual(parseSteward('它改好了'), [])
+})
+
 // ---------------------------------------------------------------------------
 // 只增不改
 // ---------------------------------------------------------------------------
@@ -130,6 +193,14 @@ test('record: a genuinely new fact still lands next to a near-duplicate', () => 
   assert.equal(next.record.length, 2)
 })
 
+test('record: the same fact is one entry whether or not it was sewn on', () => {
+  // 「顺着它改好了登录页」和「改好了登录页」是同一笔账，不能各占一行。
+  const seeded = appendSteward([], ['改好了登录页'], T0).record
+  const again = appendSteward(seeded, ['顺着它改好了登录页'], T0 + 1000)
+  assert.equal(again.record.length, 1)
+  assert.equal(again.added.length, 0)
+})
+
 // ---------------------------------------------------------------------------
 // 输入构造
 // ---------------------------------------------------------------------------
@@ -140,6 +211,13 @@ test('input: already-recorded facts are handed over so they are not repeated', (
   assert.match(input, /- 改好了接口/)
   // 新进展必须在里面。
   assert.match(input, /改了登录页/)
+})
+
+test('input: the previous entry is named on its own line to be picked up', () => {
+  // 只给一串列表，模型会把新的一条写成新公告；点名「上一笔」它才有东西可接。
+  const input = stewardInput('新进展', ['改好了接口', '测试通过'])
+  assert.match(input, /你上一笔记下的是：测试通过/)
+  assert.match(input, /接着上一笔做的/)
 })
 
 test('input: the known list is capped so cost stays bounded', () => {

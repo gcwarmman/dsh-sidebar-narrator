@@ -4,7 +4,7 @@ url: https://github.com/gcwarmman/dsh-sidebar-narrator
 name: gcwarmman/dsh-sidebar-narrator
 category: ui
 description:
-  en: 'A right-sidebar narrator for DeepSeek Harness that says what the agent finished, is doing, and will do next, plus a read-only explain channel, a non-interrupting steer, and a stop that reports what it kept.'
-  zh: '右侧栏三行话，说清它干完什么、在干什么、下一步干什么；另有只读提问、不打断的提醒、以及把代价讲清楚再喊停。'
+  en: 'Sidekick (侧写) — an append-only record in the right sidebar: every few steps a model writes down one small thing this conversation actually finished, each line picking up from the one before. A switch beside the composer opens or closes it, and opening it expands the right sidebar on this very page. Plus a read-only explain channel, a non-interrupting steer, and a stop that reports what it kept.'
+  zh: '侧写（Sidekick）——右侧栏里一条只增不改的记录：模型隔几步写下一笔已经真正做完的小事，一条接一条。对话框旁一枚图标开关随时开关，打开时右侧栏自动展开到这一页。另有只读提问、不打断的提醒、以及把代价讲清楚再喊停。'
 icon: https://raw.githubusercontent.com/gcwarmman/dsh-sidebar-narrator/main/docs/icon.png
 tarball: https://github.com/gcwarmman/dsh-sidebar-narrator/releases/latest/download/dsh-sidekick-lens.tgz
